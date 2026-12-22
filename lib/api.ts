@@ -7,7 +7,7 @@
  */
 
 /** Base URL, override with NEXT_PUBLIC_API_URL (for Vercel deploys etc.). */
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+export const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
 /* ---------------- Data types matching the Java DTOs ---------------- */
 
@@ -27,7 +27,6 @@ export type Task = {
   estimatedMinutes: number;
   priority: "Low" | "Medium" | "High";
   completed: boolean;
-  overdue: boolean;
 };
 
 export type Session = {
@@ -65,7 +64,8 @@ export type Progress = {
 
 /* ---------------- The one place HTTP errors become readable ---------------- */
 
-class ApiError extends Error {
+export class ApiError extends Error {
+  /** HTTP status, or 0 when the backend could not be reached at all. */
   status: number;
 
   constructor(status: number, message: string) {
@@ -76,11 +76,16 @@ class ApiError extends Error {
 
 /** Small shared fetch wrapper: JSON in, friendly error out. */
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(15000),
-    ...options,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15000),
+      ...options,
+    });
+  } catch {
+    throw new ApiError(0, "The Java backend is not answering. Check that it is still running, then try again.");
+  }
 
   if (!response.ok) {
     let message = `Request failed (${response.status}). Is the backend running on ${BASE_URL}?`;
@@ -88,7 +93,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       const body = (await response.json()) as { message?: string };
       if (body && typeof body.message === "string" && body.message) message = body.message;
     } catch {
-      // Not JSON (e.g. connection refused) — keep the readable default above.
+      // Not JSON — keep the readable default above.
     }
     throw new ApiError(response.status, message);
   }
@@ -122,8 +127,6 @@ export const api = {
 
   toggleTask: (id: number) => request<Task>(`/api/tasks/${id}/toggle`, { method: "PATCH" }),
 
-  removeTask: (id: number) => request<void>(`/api/tasks/${id}`, { method: "DELETE" }),
-
   sessions: () => request<Session[]>("/api/sessions"),
 
   addSession: (body: {
@@ -135,8 +138,6 @@ export const api = {
   }) => request<Session>("/api/sessions", { method: "POST", body: JSON.stringify(body) }),
 
   toggleSession: (id: number) => request<Session>(`/api/sessions/${id}/toggle`, { method: "PATCH" }),
-
-  removeSession: (id: number) => request<void>(`/api/sessions/${id}`, { method: "DELETE" }),
 
   progress: () => request<Progress>("/api/progress"),
 

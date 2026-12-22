@@ -1,57 +1,70 @@
 import Link from "next/link";
 import SonarGridDemo from "@/components/ui/demo";
+import { conceptCatalog } from "@/lib/conceptCatalog";
+import { conceptGroups } from "@/lib/conceptGroups";
 
 const steps = [
   {
-    number: "01",
     title: "Add your subjects",
     description: "Set up every course you are taking and choose a weekly time target.",
   },
   {
-    number: "02",
     title: "List the next tasks",
     description: "Add assignments and revision work with due dates and a time estimate.",
   },
   {
-    number: "03",
     title: "Schedule study sessions",
     description: "Choose a subject, give the session one topic, and mark it complete when you finish.",
   },
 ];
+
+/** Topic names only; practice sessions say nothing about what a group covers. */
+function topicsIn(co: string) {
+  const topics = conceptCatalog
+    .filter((lesson) => lesson.co === co && !lesson.topic.startsWith("Practice"))
+    .map((lesson) => lesson.topic.replace(/\s*\(.*\)$/, ""));
+  return [...new Set(topics)].slice(-4).join(" · ");
+}
 
 export default function HomePage() {
   return (
     <>
       <SonarGridDemo />
 
-      <section className="student-flow">
-        <div className="section-title">
-          <div>
-            <p className="eyebrow">A student's weekly routine</p>
-            <h2>Keep the plan simple</h2>
-          </div>
-          <Link className="text-link" href="/planner">Open my planner →</Link>
+      <section className="section" aria-labelledby="routine-heading">
+        <div className="section-heading">
+          <h2 id="routine-heading">Keep the plan simple</h2>
+          <Link className="text-link" href="/build">See how it works →</Link>
         </div>
-        <div className="student-flow-grid">
+        <ol className="workflow workflow-three">
           {steps.map((step) => (
-            <article className="student-flow-step" key={step.number}>
-              <span>{step.number}</span>
+            <li key={step.title}>
               <h3>{step.title}</h3>
               <p>{step.description}</p>
-            </article>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
-      <section className="home-note">
+      <section className="section home-concepts" aria-labelledby="concepts-heading">
         <div>
-          <p className="eyebrow">CSC2104 · Java OOP</p>
-          <h2>The planner is also a way to explore all 48 Java topics.</h2>
+          <h2 id="concepts-heading">Explore all 48 Java topics</h2>
+          <p>
+            Each lesson connects a programming idea to the subjects, tasks, and sessions a student organizes here.
+          </p>
+          <Link className="text-link" href="/concepts">Browse the concepts →</Link>
         </div>
-        <p>
-          Each lesson connects a programming idea to the subjects, tasks, and sessions a student organizes here.
-        </p>
-        <Link className="text-link" href="/concepts">Browse the concepts →</Link>
+        <ul className="group-links">
+          {conceptGroups.map((group) => (
+            <li key={group.co}>
+              <Link href={`/concepts?lecture=${group.first}`}>
+                <strong>{group.title}</strong>
+                <span>{group.range}</span>
+                <span>{topicsIn(group.co)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );
